@@ -19,8 +19,6 @@
 </p>
 
 <div align="center">
-  <img src="assets/widgets/graphs.svg" alt='creo@nixos: echo "graphs"' />
-  <br/>
   <img src="assets/widgets/streak.svg" alt="GitHub streak stats" />
   <br/><br/>
   <img src="assets/widgets/activity.svg" alt="Contribution graph" />

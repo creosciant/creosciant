@@ -5,7 +5,6 @@ The GitHub Actions workflow supplies GITHUB_TOKEN and PROFILE_USERNAME.
 Generated files are written to assets/widgets/ and committed by the workflow.
 """
 
-import base64
 import json
 import math
 import os
@@ -420,12 +419,6 @@ def render_header():
     (OUT / "header.svg").write_text(svg, encoding="utf-8")
 
 
-def svg_data_uri(data):
-    """Return a base64 data URI for embedding an SVG inside another SVG."""
-    encoded = base64.b64encode(data).decode("ascii")
-    return f"data:image/svg+xml;base64,{encoded}"
-
-
 def fetch_remote_svg(url):
     """Download a public SVG used inside a generated card."""
     request = urllib.request.Request(
@@ -455,6 +448,54 @@ def svg_size(data):
     if not width_match or not height_match:
         raise RuntimeError("SVG asset is missing width or height attributes")
     return float(width_match.group(1)), float(height_match.group(1))
+
+
+def inline_svg(data, x, y, width, height, id_prefix):
+    """Inline an SVG document as a nested, ID-prefixed SVG element."""
+    text = data.decode("utf-8", errors="replace")
+    text = re.sub(r"<\?xml[^>]*\?>", "", text)
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+
+    opening = re.search(r"<svg\b([^>]*)>", text, flags=re.DOTALL | re.IGNORECASE)
+    if not opening:
+        raise RuntimeError("SVG asset has no root <svg> element")
+
+    attributes = opening.group(1)
+    view_box_match = re.search(
+        r'viewBox="([^"]+)"', attributes, flags=re.IGNORECASE
+    )
+    if view_box_match:
+        view_box = view_box_match.group(1)
+    else:
+        asset_width, asset_height = svg_size(data)
+        view_box = f"0 0 {asset_width:g} {asset_height:g}"
+
+    closing_index = text.rfind("</svg>")
+    inner = text[opening.end():closing_index].strip()
+
+    inner = re.sub(
+        r'\bid="([^"]+)"',
+        lambda match: f'id="{id_prefix}{match.group(1)}"',
+        inner,
+    )
+    inner = re.sub(
+        r"url\(#([^)]+)\)",
+        lambda match: f"url(#{id_prefix}{match.group(1)})",
+        inner,
+    )
+    inner = re.sub(
+        r'href="#([^"]+)"',
+        lambda match: f'href="#{id_prefix}{match.group(1)}"',
+        inner,
+    )
+
+    return (
+        f'<svg x="{x:.1f}" y="{y:.1f}" width="{width:.1f}" '
+        f'height="{height:.1f}" viewBox="{view_box}" '
+        f'preserveAspectRatio="xMidYMid meet">\n'
+        f"{inner}\n"
+        f"</svg>"
+    )
 
 
 def section_card_svg(filename, keyword, content_height, content_markup):
@@ -519,64 +560,6 @@ def section_card_svg(filename, keyword, content_height, content_markup):
     (OUT / filename).write_text(svg, encoding="utf-8")
 
 
-def render_section_header(filename, keyword):
-    """Write a compact terminal header with a typed colored keyword."""
-    width = 720
-    height = 60
-    font_size = 15
-    character_width = 9
-
-    prefix = 'creo@nixos: echo "'
-    suffix = '"'
-
-    prefix_width = len(prefix) * character_width
-    keyword_width = len(keyword) * character_width
-    suffix_width = len(suffix) * character_width
-
-    text_x = 24
-    keyword_x = text_x + prefix_width
-    suffix_x = keyword_x + keyword_width
-    cursor_x = suffix_x + suffix_width + 4
-
-    typing_duration = max(0.6, len(keyword) * 0.12 + 0.3)
-    blink_delay = 0.25 + typing_duration + 0.25
-    full_label = escape(f"{prefix}{keyword}{suffix}")
-
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{full_label}">
-{cursor_css("section-cursor", blink_delay)}
-  <defs>
-{gradient_defs("keywordGradient")}
-    <clipPath id="reveal">
-      <rect x="{keyword_x:.1f}" y="33" width="0" height="21">
-        <animate
-          attributeName="width"
-          values="{reveal_values(len(keyword), character_width)}"
-          calcMode="discrete"
-          dur="{typing_duration:.1f}s"
-          begin="0.25s"
-          fill="freeze"
-        />
-      </rect>
-    </clipPath>
-  </defs>
-
-  <rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="16" fill="{PALETTE["bg"]}" stroke="{PALETTE["border"]}" stroke-width="2"/>
-
-  <circle cx="18" cy="15" r="3" fill="{PALETTE["red"]}"/>
-  <circle cx="32" cy="15" r="3" fill="{PALETTE["yellow"]}"/>
-  <circle cx="46" cy="15" r="3" fill="{PALETTE["cyan"]}"/>
-  <line x1="12" y1="28" x2="{width - 12}" y2="28" stroke="{PALETTE["border"]}" stroke-width="1.5"/>
-
-  <text x="{text_x}" y="48" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{prefix_width}" lengthAdjust="spacing">{escape(prefix)}</text>
-  <text x="{keyword_x}" y="48" clip-path="url(#reveal)" font-family="{FONT}" font-size="{font_size}" fill="url(#keywordGradient)" textLength="{keyword_width}" lengthAdjust="spacing">{escape(keyword)}</text>
-  <text x="{suffix_x}" y="48" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{suffix_width}" lengthAdjust="spacing">{escape(suffix)}</text>
-  <rect class="section-cursor" x="{cursor_x}" y="33" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
-</svg>
-"""
-
-    (OUT / filename).write_text(svg, encoding="utf-8")
-
-
 def render_skills_card():
     """Write the skills card with the skillicons row inside it."""
     data = fetch_remote_svg(SKILLICONS_URL)
@@ -586,10 +569,13 @@ def render_skills_card():
     draw_height = source_height * scale
     x = (720 - draw_width) / 2
 
-    content = (
-        f'  <image x="{x:.1f}" y="78" width="{draw_width:.1f}" '
-        f'height="{draw_height:.1f}" preserveAspectRatio="xMidYMid meet" '
-        f'href="{svg_data_uri(data)}"/>'
+    content = inline_svg(
+        data,
+        x=x,
+        y=78,
+        width=draw_width,
+        height=draw_height,
+        id_prefix="skills_",
     )
     section_card_svg("skills.svg", "skills", draw_height, content)
 
@@ -606,14 +592,24 @@ def render_desktop_card():
     start_x = (720 - total_width) / 2
     noctalia_x = start_x + logo_width + gap
 
-    content = (
-        f'  <image x="{start_x:.1f}" y="78" width="{logo_width}" '
-        f'height="{logo_height}" preserveAspectRatio="xMidYMid meet" '
-        f'href="{svg_data_uri(niri)}"/>\n'
-        f'  <image x="{noctalia_x:.1f}" y="78" width="{logo_width}" '
-        f'height="{logo_height}" preserveAspectRatio="xMidYMid meet" '
-        f'href="{svg_data_uri(noctalia)}"/>'
-    )
+    content = "\n".join([
+        inline_svg(
+            niri,
+            x=start_x,
+            y=78,
+            width=logo_width,
+            height=logo_height,
+            id_prefix="niri_",
+        ),
+        inline_svg(
+            noctalia,
+            x=noctalia_x,
+            y=78,
+            width=logo_width,
+            height=logo_height,
+            id_prefix="noctalia_",
+        ),
+    ])
     section_card_svg("desktop.svg", "desktop", logo_height, content)
 
 
@@ -628,18 +624,23 @@ def render_hobbies_card():
     content_height = max(height for _, height in sizes) * scale
     x = (720 - total_width * scale) / 2
 
-    images = []
-    for data, (width, height) in zip(badges, sizes):
+    parts = []
+    for index, (data, (width, height)) in enumerate(zip(badges, sizes)):
         draw_width = width * scale
         draw_height = height * scale
-        images.append(
-            f'  <image x="{x:.1f}" y="78" width="{draw_width:.1f}" '
-            f'height="{draw_height:.1f}" preserveAspectRatio="xMidYMid meet" '
-            f'href="{svg_data_uri(data)}"/>'
+        parts.append(
+            inline_svg(
+                data,
+                x=x,
+                y=78,
+                width=draw_width,
+                height=draw_height,
+                id_prefix=f"badge{index}_",
+            )
         )
         x += draw_width + gap * scale
 
-    section_card_svg("hobbies.svg", "hobbies", content_height, "\n".join(images))
+    section_card_svg("hobbies.svg", "hobbies", content_height, "\n".join(parts))
 
 
 def render_divider():
@@ -886,7 +887,6 @@ def main():
     render_skills_card()
     render_desktop_card()
     render_hobbies_card()
-    render_section_header("graphs.svg", "graphs")
     render_divider()
     render_streak(days)
     render_activity(days)
