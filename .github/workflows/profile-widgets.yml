@@ -22,12 +22,22 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Check PROFILE_TOKEN secret
+      - name: Validate PROFILE_TOKEN secret
         env:
           PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
         run: |
           if [ -z "$PROFILE_TOKEN" ]; then
             echo "::error::PROFILE_TOKEN secret is missing. Re-add it in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          status="$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $PROFILE_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/user)"
+
+          if [ "$status" != "200" ]; then
+            echo "::error::PROFILE_TOKEN is invalid or expired (GitHub returned HTTP $status). Re-create the token and update the secret."
             exit 1
           fi
 

@@ -5,9 +5,11 @@ The GitHub Actions workflow supplies GITHUB_TOKEN and PROFILE_USERNAME.
 Generated files are written to assets/widgets/ and committed by the workflow.
 """
 
+import base64
 import json
 import math
 import os
+import re
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -50,6 +52,18 @@ PALETTE = {
 }
 
 FONT = "'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace"
+
+SKILLICONS_URL = (
+    "https://skillicons.dev/icons?i=nix,linux,py,c,cpp,pytorch,git,bash,neovim,docker"
+)
+
+HOBBIES_BADGES = [
+    "https://img.shields.io/badge/-nixos-678FE4?style=flat-square&logo=nixos&logoColor=E8EDFF",
+    "https://img.shields.io/badge/-linux-82B8E8?style=flat-square&logo=linux&logoColor=080B16",
+    "https://img.shields.io/badge/-breaking%20ai%20systems-AB66CC?style=flat-square&logo=pytorch&logoColor=E8EDFF",
+    "https://img.shields.io/badge/-fighting%20python%20libraries-E3A9D9?style=flat-square&logo=python&logoColor=080B16",
+    "https://img.shields.io/badge/-astrophysics-E0AF68?style=flat-square&logo=nasa&logoColor=080B16",
+]
 
 # ---------------------------------------------------------------------------
 # GitHub GraphQL API
@@ -304,39 +318,71 @@ def cursor_css(class_name, blink_delay):
 
 
 def render_header():
-    """Write the main terminal header."""
+    """Write the terminal header with the tagline command inside it."""
     width = 720
-    height = 112
-    font_size = 42
-    character_width = round(font_size * 0.6, 1)
+    height = 168
 
+    # Main command: sudo -iu <name>
+    main_font_size = 42
+    main_char_width = round(main_font_size * 0.6, 1)
     command_prefix = "sudo -iu"
-    command_label = escape(f"{command_prefix} {DISPLAY_NAME}")
     name = escape(DISPLAY_NAME)
 
-    prefix_width = len(command_prefix) * character_width
-    name_width = len(DISPLAY_NAME) * character_width
+    prefix_width = len(command_prefix) * main_char_width
+    name_width = len(DISPLAY_NAME) * main_char_width
 
     icon_x = 22
     prompt_x = 66
     text_x = 98
-    name_x = text_x + prefix_width + character_width
-    cursor_x = name_x + name_width + 4
+    name_x = text_x + prefix_width + main_char_width
 
-    typing_duration = max(0.6, len(DISPLAY_NAME) * 0.1)
-    blink_delay = 0.25 + typing_duration + 0.25
+    name_typing_duration = max(0.6, len(DISPLAY_NAME) * 0.1)
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{command_label}">
-{cursor_css("header-cursor", blink_delay)}
+    # Lower command: creo@nixos: echo "i use nixos btw"
+    tag_prefix = 'creo@nixos: echo "'
+    tag_phrase = "i use nixos btw"
+    tag_suffix = '"'
+    tag_font_size = 15
+    tag_char_width = 9
+
+    tag_prefix_width = len(tag_prefix) * tag_char_width
+    tag_phrase_width = len(tag_phrase) * tag_char_width
+    tag_suffix_width = len(tag_suffix) * tag_char_width
+
+    tag_text_x = 44
+    tag_phrase_x = tag_text_x + tag_prefix_width
+    tag_suffix_x = tag_phrase_x + tag_phrase_width
+    tag_cursor_x = tag_suffix_x + tag_suffix_width + 4
+
+    tag_typing_duration = max(0.8, len(tag_phrase) * 0.1)
+    tag_blink_delay = 0.25 + tag_typing_duration + 0.25
+
+    main_label = escape(f"{command_prefix} {DISPLAY_NAME}")
+    tag_label = escape(f"{tag_prefix}{tag_phrase}{tag_suffix}")
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{main_label}; {tag_label}">
+{cursor_css("tagline-cursor", tag_blink_delay)}
   <defs>
 {gradient_defs("nameGradient")}
-    <clipPath id="reveal">
+    <clipPath id="nameReveal">
       <rect x="{name_x:.1f}" y="54" width="0" height="44">
         <animate
           attributeName="width"
-          values="{reveal_values(len(DISPLAY_NAME), character_width)}"
+          values="{reveal_values(len(DISPLAY_NAME), main_char_width)}"
           calcMode="discrete"
-          dur="{typing_duration:.1f}s"
+          dur="{name_typing_duration:.1f}s"
+          begin="0.25s"
+          fill="freeze"
+        />
+      </rect>
+    </clipPath>
+    <clipPath id="taglineReveal">
+      <rect x="{tag_phrase_x:.1f}" y="132" width="0" height="21">
+        <animate
+          attributeName="width"
+          values="{reveal_values(len(tag_phrase), tag_char_width)}"
+          calcMode="discrete"
+          dur="{tag_typing_duration:.1f}s"
           begin="0.25s"
           fill="freeze"
         />
@@ -352,69 +398,97 @@ def render_header():
   <circle cx="58" cy="23" r="4" fill="{PALETTE["cyan"]}"/>
   <line x1="16" y1="40" x2="{width - 16}" y2="40" stroke="{PALETTE["border"]}" stroke-width="1.5"/>
 
-  <!-- NixOS logo on the left -->
+  <!-- Main command row -->
   <g transform="translate({icon_x} 61) scale(1.25)">
     <path d="{NIXOS_ICON_PATH}" fill="{PALETTE["lav"]}"/>
   </g>
-
-  <!-- Prompt, static prefix, and typed colored name -->
   <path d="M{prompt_x} 61 L{prompt_x + 14} 75 L{prompt_x} 89" fill="none" stroke="{PALETTE["accent"]}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="{text_x}" y="88" font-family="{FONT}" font-size="{font_size}" font-weight="700" fill="{PALETTE["fg"]}" textLength="{prefix_width:.1f}" lengthAdjust="spacing">{command_prefix}</text>
-  <text x="{name_x:.1f}" y="88" clip-path="url(#reveal)" font-family="{FONT}" font-size="{font_size}" font-weight="700" fill="url(#nameGradient)" textLength="{name_width:.1f}" lengthAdjust="spacing">{name}</text>
-  <rect class="header-cursor" x="{cursor_x:.1f}" y="56" width="3" height="36" rx="1.5" fill="{PALETTE["accent"]}"/>
+  <text x="{text_x}" y="88" font-family="{FONT}" font-size="{main_font_size}" font-weight="700" fill="{PALETTE["fg"]}" textLength="{prefix_width:.1f}" lengthAdjust="spacing">{command_prefix}</text>
+  <text x="{name_x:.1f}" y="88" clip-path="url(#nameReveal)" font-family="{FONT}" font-size="{main_font_size}" font-weight="700" fill="url(#nameGradient)" textLength="{name_width:.1f}" lengthAdjust="spacing">{name}</text>
+
+  <!-- Faint separator inside the terminal -->
+  <line x1="24" y1="116" x2="{width - 24}" y2="116" stroke="{PALETTE["border"]}" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Tagline command row -->
+  <text x="{tag_text_x}" y="148" font-family="{FONT}" font-size="{tag_font_size}" fill="{PALETTE["fg"]}" textLength="{tag_prefix_width}" lengthAdjust="spacing">{escape(tag_prefix)}</text>
+  <text x="{tag_phrase_x:.1f}" y="148" clip-path="url(#taglineReveal)" font-family="{FONT}" font-size="{tag_font_size}" fill="url(#nameGradient)" textLength="{tag_phrase_width}" lengthAdjust="spacing">{tag_phrase}</text>
+  <text x="{tag_suffix_x:.1f}" y="148" font-family="{FONT}" font-size="{tag_font_size}" fill="{PALETTE["fg"]}" textLength="{tag_suffix_width}" lengthAdjust="spacing">{escape(tag_suffix)}</text>
+  <rect class="tagline-cursor" x="{tag_cursor_x:.1f}" y="133" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
 </svg>
 """
 
     (OUT / "header.svg").write_text(svg, encoding="utf-8")
 
 
-def render_header_rule():
-    """Write the faint line between the header and the tagline."""
+def svg_data_uri(data):
+    """Return a base64 data URI for embedding an SVG inside another SVG."""
+    encoded = base64.b64encode(data).decode("ascii")
+    return f"data:image/svg+xml;base64,{encoded}"
+
+
+def fetch_remote_svg(url):
+    """Download a public SVG used inside a generated card."""
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "profile-widgets"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")
+        raise RuntimeError(
+            f"Asset download failed ({error.code}) for {url}: {detail}"
+        ) from error
+
+
+def read_local_svg(path):
+    """Read a local SVG asset from the repository."""
+    return Path(path).read_bytes()
+
+
+def svg_size(data):
+    """Read width and height attributes from an SVG document."""
+    text = data.decode("utf-8", errors="replace")
+    width_match = re.search(r'\bwidth="([0-9.]+)', text)
+    height_match = re.search(r'\bheight="([0-9.]+)', text)
+    if not width_match or not height_match:
+        raise RuntimeError("SVG asset is missing width or height attributes")
+    return float(width_match.group(1)), float(height_match.group(1))
+
+
+def section_card_svg(filename, keyword, content_height, content_markup):
+    """Write a terminal card with a command row and content inside it."""
     width = 720
-    height = 6
-
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="">
-  <line x1="20" y1="3" x2="{width - 20}" y2="3" stroke="{PALETTE["border"]}" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
-</svg>
-"""
-
-    (OUT / "header-line.svg").write_text(svg, encoding="utf-8")
-
-
-def render_tagline():
-    """Write the tagline command with a typed, colored quoted phrase."""
-    prefix = 'creo@nixos: echo "'
-    phrase = "i use nixos btw"
-    suffix = '"'
-
-    width = 400
-    height = 30
+    height = 78 + content_height + 14
     font_size = 15
     character_width = 9
 
+    prefix = 'creo@nixos: echo "'
+    suffix = '"'
+
     prefix_width = len(prefix) * character_width
-    phrase_width = len(phrase) * character_width
+    keyword_width = len(keyword) * character_width
     suffix_width = len(suffix) * character_width
 
-    total_width = prefix_width + phrase_width + suffix_width
-    text_x = (width - total_width - 6.5) / 2
-    phrase_x = text_x + prefix_width
-    suffix_x = phrase_x + phrase_width
+    text_x = 24
+    keyword_x = text_x + prefix_width
+    suffix_x = keyword_x + keyword_width
     cursor_x = suffix_x + suffix_width + 4
 
-    typing_duration = max(0.8, len(phrase) * 0.1)
+    typing_duration = max(0.6, len(keyword) * 0.12 + 0.3)
     blink_delay = 0.25 + typing_duration + 0.25
-    full_label = escape(f"{prefix}{phrase}{suffix}")
+    full_label = escape(f"{prefix}{keyword}{suffix}")
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{full_label}">
-{cursor_css("tagline-cursor", blink_delay)}
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height:.0f}" viewBox="0 0 {width} {height:.0f}" role="img" aria-label="{full_label}">
+{cursor_css("section-cursor", blink_delay)}
   <defs>
-{gradient_defs("taglineGradient")}
+{gradient_defs("keywordGradient")}
     <clipPath id="reveal">
-      <rect x="{phrase_x:.1f}" y="4" width="0" height="21">
+      <rect x="{keyword_x:.1f}" y="33" width="0" height="21">
         <animate
           attributeName="width"
-          values="{reveal_values(len(phrase), character_width)}"
+          values="{reveal_values(len(keyword), character_width)}"
           calcMode="discrete"
           dur="{typing_duration:.1f}s"
           begin="0.25s"
@@ -424,14 +498,25 @@ def render_tagline():
     </clipPath>
   </defs>
 
-  <text x="{text_x:.1f}" y="20" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{prefix_width}" lengthAdjust="spacing">{escape(prefix)}</text>
-  <text x="{phrase_x:.1f}" y="20" clip-path="url(#reveal)" font-family="{FONT}" font-size="{font_size}" fill="url(#taglineGradient)" textLength="{phrase_width}" lengthAdjust="spacing">{phrase}</text>
-  <text x="{suffix_x:.1f}" y="20" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{suffix_width}" lengthAdjust="spacing">{escape(suffix)}</text>
-  <rect class="tagline-cursor" x="{cursor_x:.1f}" y="5" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
+  <rect x="1" y="1" width="{width - 2}" height="{height - 2:.0f}" rx="16" fill="{PALETTE["bg"]}" stroke="{PALETTE["border"]}" stroke-width="2"/>
+
+  <circle cx="18" cy="15" r="3" fill="{PALETTE["red"]}"/>
+  <circle cx="32" cy="15" r="3" fill="{PALETTE["yellow"]}"/>
+  <circle cx="46" cy="15" r="3" fill="{PALETTE["cyan"]}"/>
+  <line x1="12" y1="28" x2="{width - 12}" y2="28" stroke="{PALETTE["border"]}" stroke-width="1.5"/>
+
+  <text x="{text_x}" y="48" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{prefix_width}" lengthAdjust="spacing">{escape(prefix)}</text>
+  <text x="{keyword_x}" y="48" clip-path="url(#reveal)" font-family="{FONT}" font-size="{font_size}" fill="url(#keywordGradient)" textLength="{keyword_width}" lengthAdjust="spacing">{escape(keyword)}</text>
+  <text x="{suffix_x}" y="48" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{suffix_width}" lengthAdjust="spacing">{escape(suffix)}</text>
+  <rect class="section-cursor" x="{cursor_x}" y="33" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
+
+  <line x1="24" y1="64" x2="{width - 24}" y2="64" stroke="{PALETTE["border"]}" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
+
+{content_markup}
 </svg>
 """
 
-    (OUT / "tagline.svg").write_text(svg, encoding="utf-8")
+    (OUT / filename).write_text(svg, encoding="utf-8")
 
 
 def render_section_header(filename, keyword):
@@ -490,6 +575,71 @@ def render_section_header(filename, keyword):
 """
 
     (OUT / filename).write_text(svg, encoding="utf-8")
+
+
+def render_skills_card():
+    """Write the skills card with the skillicons row inside it."""
+    data = fetch_remote_svg(SKILLICONS_URL)
+    source_width, source_height = svg_size(data)
+    scale = min(1.0, 640 / source_width)
+    draw_width = source_width * scale
+    draw_height = source_height * scale
+    x = (720 - draw_width) / 2
+
+    content = (
+        f'  <image x="{x:.1f}" y="78" width="{draw_width:.1f}" '
+        f'height="{draw_height:.1f}" preserveAspectRatio="xMidYMid meet" '
+        f'href="{svg_data_uri(data)}"/>'
+    )
+    section_card_svg("skills.svg", "skills", draw_height, content)
+
+
+def render_desktop_card():
+    """Write the desktop card with the niri and noctalia logos inside it."""
+    niri = read_local_svg("assets/niri-icon.svg")
+    noctalia = read_local_svg("assets/noctalia.svg")
+
+    logo_width = 56
+    logo_height = 48
+    gap = 28
+    total_width = logo_width * 2 + gap
+    start_x = (720 - total_width) / 2
+    noctalia_x = start_x + logo_width + gap
+
+    content = (
+        f'  <image x="{start_x:.1f}" y="78" width="{logo_width}" '
+        f'height="{logo_height}" preserveAspectRatio="xMidYMid meet" '
+        f'href="{svg_data_uri(niri)}"/>\n'
+        f'  <image x="{noctalia_x:.1f}" y="78" width="{logo_width}" '
+        f'height="{logo_height}" preserveAspectRatio="xMidYMid meet" '
+        f'href="{svg_data_uri(noctalia)}"/>'
+    )
+    section_card_svg("desktop.svg", "desktop", logo_height, content)
+
+
+def render_hobbies_card():
+    """Write the hobbies card with the badge row inside it."""
+    badges = [fetch_remote_svg(url) for url in HOBBIES_BADGES]
+    sizes = [svg_size(data) for data in badges]
+    gap = 8
+
+    total_width = sum(width for width, _ in sizes) + gap * (len(sizes) - 1)
+    scale = min(1.0, 680 / total_width)
+    content_height = max(height for _, height in sizes) * scale
+    x = (720 - total_width * scale) / 2
+
+    images = []
+    for data, (width, height) in zip(badges, sizes):
+        draw_width = width * scale
+        draw_height = height * scale
+        images.append(
+            f'  <image x="{x:.1f}" y="78" width="{draw_width:.1f}" '
+            f'height="{draw_height:.1f}" preserveAspectRatio="xMidYMid meet" '
+            f'href="{svg_data_uri(data)}"/>'
+        )
+        x += draw_width + gap * scale
+
+    section_card_svg("hobbies.svg", "hobbies", content_height, "\n".join(images))
 
 
 def render_divider():
@@ -733,11 +883,9 @@ def main():
     days = fetch_contributions()
 
     render_header()
-    render_header_rule()
-    render_tagline()
-    render_section_header("skills.svg", "skills")
-    render_section_header("desktop.svg", "desktop")
-    render_section_header("hobbies.svg", "hobbies")
+    render_skills_card()
+    render_desktop_card()
+    render_hobbies_card()
     render_section_header("graphs.svg", "graphs")
     render_divider()
     render_streak(days)
