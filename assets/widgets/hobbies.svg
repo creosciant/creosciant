@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="60" viewBox="0 0 720 60" role="img" aria-label="creo@nixos: echo &quot;hobbies&quot;">
+  <style>
+    .section-cursor {
+      animation: blink 1.1s step-end 1.64s infinite;
+    }
+
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      50.01%, 100% { opacity: 0; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="keywordGradient" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#678FE4"/>
+      <stop offset="55%" stop-color="#AB66CC"/>
+      <stop offset="100%" stop-color="#E3A9D9"/>
+    </linearGradient>
+    <clipPath id="reveal">
+      <rect x="186.0" y="33" width="0" height="21">
+        <animate
+          attributeName="width"
+          values="0;9;18;27;36;45;54;63"
+          calcMode="discrete"
+          dur="1.1s"
+          begin="0.25s"
+          fill="freeze"
+        />
+      </rect>
+    </clipPath>
+  </defs>
+
+  <rect x="1" y="1" width="718" height="58" rx="16" fill="#141B29" stroke="#1B2437" stroke-width="2"/>
+
+  <circle cx="18" cy="15" r="3" fill="#FD4663"/>
+  <circle cx="32" cy="15" r="3" fill="#E0AF68"/>
+  <circle cx="46" cy="15" r="3" fill="#82B8E8"/>
+  <line x1="12" y1="28" x2="708" y2="28" stroke="#1B2437" stroke-width="1.5"/>
+
+  <text x="24" y="48" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#DCD4FF" textLength="162" lengthAdjust="spacing">creo@nixos: echo &quot;</text>
+  <text x="186" y="48" clip-path="url(#reveal)" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="url(#keywordGradient)" textLength="63" lengthAdjust="spacing">hobbies</text>
+  <text x="249" y="48" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#DCD4FF" textLength="9" lengthAdjust="spacing">&quot;</text>
+  <rect class="section-cursor" x="262" y="33" width="2.5" height="20" rx="1.25" fill="#678FE4"/>
+</svg>

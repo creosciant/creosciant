@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="260" height="36" viewBox="0 0 260 36" role="img" aria-label="i use nixos btw">
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="30" viewBox="0 0 400 30" role="img" aria-label="creo@nixos: echo &quot;i use nixos btw&quot;">
   <style>
     .tagline-cursor {
-      animation: blink 1.1s step-end 2.1s infinite;
+      animation: blink 1.1s step-end 2.00s infinite;
     }
 
     @keyframes blink {
@@ -9,21 +9,19 @@
       50.01%, 100% { opacity: 0; }
     }
   </style>
-
   <defs>
     <linearGradient id="taglineGradient" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#678FE4"/>
       <stop offset="55%" stop-color="#AB66CC"/>
       <stop offset="100%" stop-color="#E3A9D9"/>
     </linearGradient>
-
     <clipPath id="reveal">
-      <rect x="62.0" y="7" width="0" height="22">
+      <rect x="205.8" y="4" width="0" height="21">
         <animate
           attributeName="width"
           values="0;9;18;27;36;45;54;63;72;81;90;99;108;117;126;135"
           calcMode="discrete"
-          dur="1.6s"
+          dur="1.5s"
           begin="0.25s"
           fill="freeze"
         />
@@ -31,7 +29,8 @@
     </clipPath>
   </defs>
 
-  <path d="M46 11 L53 18 L46 25" fill="none" stroke="#678FE4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="62.0" y="23" clip-path="url(#reveal)" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="url(#taglineGradient)" textLength="135" lengthAdjust="spacing">i use nixos btw</text>
-  <rect class="tagline-cursor" x="201.0" y="8" width="2.5" height="20" rx="1.25" fill="#678FE4"/>
+  <text x="43.8" y="20" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#DCD4FF" textLength="162" lengthAdjust="spacing">creo@nixos: echo &quot;</text>
+  <text x="205.8" y="20" clip-path="url(#reveal)" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="url(#taglineGradient)" textLength="135" lengthAdjust="spacing">i use nixos btw</text>
+  <text x="340.8" y="20" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#DCD4FF" textLength="9" lengthAdjust="spacing">&quot;</text>
+  <rect class="tagline-cursor" x="353.8" y="5" width="2.5" height="20" rx="1.25" fill="#678FE4"/>
 </svg>
