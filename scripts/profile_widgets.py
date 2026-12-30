@@ -8,6 +8,7 @@ Generated files are written to assets/widgets/ and committed by the workflow.
 import json
 import math
 import os
+import urllib.error
 import urllib.request
 from datetime import datetime
 from html import escape
@@ -67,8 +68,12 @@ def gql(query, variables):
         },
     )
 
-    with urllib.request.urlopen(request, timeout=30) as response:
-        payload = json.loads(response.read().decode())
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode())
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")
+        raise RuntimeError(f"GitHub API error {error.code}: {detail}") from error
 
     if payload.get("errors"):
         raise RuntimeError(payload["errors"])
@@ -268,20 +273,75 @@ NIXOS_ICON_PATH = (
 )
 
 
+def reveal_values(text_length, character_width):
+    """Return discrete clip widths for a character-by-character reveal."""
+    return ";".join(
+        str(index * character_width) for index in range(text_length + 1)
+    )
+
+
+def gradient_defs(gradient_id):
+    """Return the blue to purple to pink text gradient."""
+    return f"""    <linearGradient id="{gradient_id}" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="{PALETTE["accent"]}"/>
+      <stop offset="55%" stop-color="{PALETTE["purple"]}"/>
+      <stop offset="100%" stop-color="{PALETTE["pink"]}"/>
+    </linearGradient>"""
+
+
+def cursor_css(class_name, blink_delay):
+    """Return CSS for a cursor that blinks after the typing finishes."""
+    return f"""  <style>
+    .{class_name} {{
+      animation: blink 1.1s step-end {blink_delay:.2f}s infinite;
+    }}
+
+    @keyframes blink {{
+      0%, 50% {{ opacity: 1; }}
+      50.01%, 100% {{ opacity: 0; }}
+    }}
+  </style>"""
+
+
 def render_header():
-    """Write the terminal-style profile header."""
+    """Write the main terminal header."""
     width = 720
     height = 112
-    name = escape(DISPLAY_NAME)
-    name_size = min(42, max(24, int(540 / (max(len(DISPLAY_NAME), 1) * 0.62))))
+    font_size = 42
+    character_width = round(font_size * 0.6, 1)
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{name}">
+    command_prefix = "sudo -iu"
+    command_label = escape(f"{command_prefix} {DISPLAY_NAME}")
+    name = escape(DISPLAY_NAME)
+
+    prefix_width = len(command_prefix) * character_width
+    name_width = len(DISPLAY_NAME) * character_width
+
+    icon_x = 22
+    prompt_x = 66
+    text_x = 98
+    name_x = text_x + prefix_width + character_width
+    cursor_x = name_x + name_width + 4
+
+    typing_duration = max(0.6, len(DISPLAY_NAME) * 0.1)
+    blink_delay = 0.25 + typing_duration + 0.25
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{command_label}">
+{cursor_css("header-cursor", blink_delay)}
   <defs>
-    <linearGradient id="nameGradient" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="{PALETTE["accent"]}"/>
-      <stop offset="50%" stop-color="{PALETTE["purple"]}"/>
-      <stop offset="100%" stop-color="{PALETTE["pink"]}"/>
-    </linearGradient>
+{gradient_defs("nameGradient")}
+    <clipPath id="reveal">
+      <rect x="{name_x:.1f}" y="54" width="0" height="44">
+        <animate
+          attributeName="width"
+          values="{reveal_values(len(DISPLAY_NAME), character_width)}"
+          calcMode="discrete"
+          dur="{typing_duration:.1f}s"
+          begin="0.25s"
+          fill="freeze"
+        />
+      </rect>
+    </clipPath>
   </defs>
 
   <rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="16" fill="{PALETTE["bg"]}" stroke="{PALETTE["border"]}" stroke-width="2"/>
@@ -292,63 +352,71 @@ def render_header():
   <circle cx="58" cy="23" r="4" fill="{PALETTE["cyan"]}"/>
   <line x1="16" y1="40" x2="{width - 16}" y2="40" stroke="{PALETTE["border"]}" stroke-width="1.5"/>
 
-  <!-- Prompt and display name -->
-  <path d="M46 61 L62 75 L46 89" fill="none" stroke="{PALETTE["accent"]}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="84" y="88" font-family="{FONT}" font-size="{name_size}" font-weight="700" fill="url(#nameGradient)" letter-spacing="0.5">{name}</text>
-
-  <!-- NixOS logo -->
-  <g transform="translate(653 61) scale(1.25)" opacity="0.9">
+  <!-- NixOS logo on the left -->
+  <g transform="translate({icon_x} 61) scale(1.25)">
     <path d="{NIXOS_ICON_PATH}" fill="{PALETTE["lav"]}"/>
   </g>
+
+  <!-- Prompt, static prefix, and typed colored name -->
+  <path d="M{prompt_x} 61 L{prompt_x + 14} 75 L{prompt_x} 89" fill="none" stroke="{PALETTE["accent"]}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="{text_x}" y="88" font-family="{FONT}" font-size="{font_size}" font-weight="700" fill="{PALETTE["fg"]}" textLength="{prefix_width:.1f}" lengthAdjust="spacing">{command_prefix}</text>
+  <text x="{name_x:.1f}" y="88" clip-path="url(#reveal)" font-family="{FONT}" font-size="{font_size}" font-weight="700" fill="url(#nameGradient)" textLength="{name_width:.1f}" lengthAdjust="spacing">{name}</text>
+  <rect class="header-cursor" x="{cursor_x:.1f}" y="56" width="3" height="36" rx="1.5" fill="{PALETTE["accent"]}"/>
 </svg>
 """
 
     (OUT / "header.svg").write_text(svg, encoding="utf-8")
 
 
+def render_header_rule():
+    """Write the faint line between the header and the tagline."""
+    width = 720
+    height = 6
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="">
+  <line x1="20" y1="3" x2="{width - 20}" y2="3" stroke="{PALETTE["border"]}" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
+</svg>
+"""
+
+    (OUT / "header-line.svg").write_text(svg, encoding="utf-8")
+
+
 def render_tagline():
-    """Write the tagline: type once, stay put, then blink the cursor."""
-    text = "i use nixos btw"
-    width = 260
-    height = 36
+    """Write the tagline command with a typed, colored quoted phrase."""
+    prefix = 'creo@nixos: echo "'
+    phrase = "i use nixos btw"
+    suffix = '"'
+
+    width = 400
+    height = 30
+    font_size = 15
     character_width = 9
-    text_width = len(text) * character_width
 
-    prompt_x = 46
-    text_x = prompt_x + 16
-    cursor_x = text_x + text_width + 4
+    prefix_width = len(prefix) * character_width
+    phrase_width = len(phrase) * character_width
+    suffix_width = len(suffix) * character_width
 
-    # Discrete widths make the reveal look like a typewriter.
-    reveal_values = ";".join(
-        str(index * character_width) for index in range(len(text) + 1)
-    )
+    total_width = prefix_width + phrase_width + suffix_width
+    text_x = (width - total_width - 6.5) / 2
+    phrase_x = text_x + prefix_width
+    suffix_x = phrase_x + phrase_width
+    cursor_x = suffix_x + suffix_width + 4
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{text}">
-  <style>
-    .tagline-cursor {{
-      animation: blink 1.1s step-end 2.1s infinite;
-    }}
+    typing_duration = max(0.8, len(phrase) * 0.1)
+    blink_delay = 0.25 + typing_duration + 0.25
+    full_label = escape(f"{prefix}{phrase}{suffix}")
 
-    @keyframes blink {{
-      0%, 50% {{ opacity: 1; }}
-      50.01%, 100% {{ opacity: 0; }}
-    }}
-  </style>
-
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{full_label}">
+{cursor_css("tagline-cursor", blink_delay)}
   <defs>
-    <linearGradient id="taglineGradient" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="{PALETTE["accent"]}"/>
-      <stop offset="55%" stop-color="{PALETTE["purple"]}"/>
-      <stop offset="100%" stop-color="{PALETTE["pink"]}"/>
-    </linearGradient>
-
+{gradient_defs("taglineGradient")}
     <clipPath id="reveal">
-      <rect x="{text_x:.1f}" y="7" width="0" height="22">
+      <rect x="{phrase_x:.1f}" y="4" width="0" height="21">
         <animate
           attributeName="width"
-          values="{reveal_values}"
+          values="{reveal_values(len(phrase), character_width)}"
           calcMode="discrete"
-          dur="1.6s"
+          dur="{typing_duration:.1f}s"
           begin="0.25s"
           fill="freeze"
         />
@@ -356,13 +424,72 @@ def render_tagline():
     </clipPath>
   </defs>
 
-  <path d="M{prompt_x} 11 L{prompt_x + 7} 18 L{prompt_x} 25" fill="none" stroke="{PALETTE["accent"]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="{text_x:.1f}" y="23" clip-path="url(#reveal)" font-family="{FONT}" font-size="15" fill="url(#taglineGradient)" textLength="{text_width}" lengthAdjust="spacing">{text}</text>
-  <rect class="tagline-cursor" x="{cursor_x:.1f}" y="8" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
+  <text x="{text_x:.1f}" y="20" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{prefix_width}" lengthAdjust="spacing">{escape(prefix)}</text>
+  <text x="{phrase_x:.1f}" y="20" clip-path="url(#reveal)" font-family="{FONT}" font-size="{font_size}" fill="url(#taglineGradient)" textLength="{phrase_width}" lengthAdjust="spacing">{phrase}</text>
+  <text x="{suffix_x:.1f}" y="20" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{suffix_width}" lengthAdjust="spacing">{escape(suffix)}</text>
+  <rect class="tagline-cursor" x="{cursor_x:.1f}" y="5" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
 </svg>
 """
 
     (OUT / "tagline.svg").write_text(svg, encoding="utf-8")
+
+
+def render_section_header(filename, keyword):
+    """Write a compact terminal header with a typed colored keyword."""
+    width = 720
+    height = 60
+    font_size = 15
+    character_width = 9
+
+    prefix = 'creo@nixos: echo "'
+    suffix = '"'
+
+    prefix_width = len(prefix) * character_width
+    keyword_width = len(keyword) * character_width
+    suffix_width = len(suffix) * character_width
+
+    text_x = 24
+    keyword_x = text_x + prefix_width
+    suffix_x = keyword_x + keyword_width
+    cursor_x = suffix_x + suffix_width + 4
+
+    typing_duration = max(0.6, len(keyword) * 0.12 + 0.3)
+    blink_delay = 0.25 + typing_duration + 0.25
+    full_label = escape(f"{prefix}{keyword}{suffix}")
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{full_label}">
+{cursor_css("section-cursor", blink_delay)}
+  <defs>
+{gradient_defs("keywordGradient")}
+    <clipPath id="reveal">
+      <rect x="{keyword_x:.1f}" y="33" width="0" height="21">
+        <animate
+          attributeName="width"
+          values="{reveal_values(len(keyword), character_width)}"
+          calcMode="discrete"
+          dur="{typing_duration:.1f}s"
+          begin="0.25s"
+          fill="freeze"
+        />
+      </rect>
+    </clipPath>
+  </defs>
+
+  <rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="16" fill="{PALETTE["bg"]}" stroke="{PALETTE["border"]}" stroke-width="2"/>
+
+  <circle cx="18" cy="15" r="3" fill="{PALETTE["red"]}"/>
+  <circle cx="32" cy="15" r="3" fill="{PALETTE["yellow"]}"/>
+  <circle cx="46" cy="15" r="3" fill="{PALETTE["cyan"]}"/>
+  <line x1="12" y1="28" x2="{width - 12}" y2="28" stroke="{PALETTE["border"]}" stroke-width="1.5"/>
+
+  <text x="{text_x}" y="48" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{prefix_width}" lengthAdjust="spacing">{escape(prefix)}</text>
+  <text x="{keyword_x}" y="48" clip-path="url(#reveal)" font-family="{FONT}" font-size="{font_size}" fill="url(#keywordGradient)" textLength="{keyword_width}" lengthAdjust="spacing">{escape(keyword)}</text>
+  <text x="{suffix_x}" y="48" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{suffix_width}" lengthAdjust="spacing">{escape(suffix)}</text>
+  <rect class="section-cursor" x="{cursor_x}" y="33" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
+</svg>
+"""
+
+    (OUT / filename).write_text(svg, encoding="utf-8")
 
 
 def render_divider():
@@ -606,7 +733,12 @@ def main():
     days = fetch_contributions()
 
     render_header()
+    render_header_rule()
     render_tagline()
+    render_section_header("skills.svg", "skills")
+    render_section_header("desktop.svg", "desktop")
+    render_section_header("hobbies.svg", "hobbies")
+    render_section_header("graphs.svg", "graphs")
     render_divider()
     render_streak(days)
     render_activity(days)
