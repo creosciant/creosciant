@@ -5,6 +5,7 @@ The GitHub Actions workflow supplies GITHUB_TOKEN and PROFILE_USERNAME.
 Generated files are written to assets/widgets/ and committed by the workflow.
 """
 
+import base64
 import json
 import math
 import os
@@ -450,11 +451,59 @@ def svg_size(data):
     return float(width_match.group(1)), float(height_match.group(1))
 
 
+def replace_embedded_data_images(markup, id_prefix):
+    """Inline any <image href="data:image/svg+xml;base64,..."> elements."""
+    pattern = re.compile(
+        r'<image\b([^>]*?)\bhref="data:image/svg\+xml;base64,([^"]+)"([^>]*?)/>',
+        flags=re.DOTALL,
+    )
+
+    def replace(match):
+        attributes = match.group(1) + match.group(3)
+
+        def number(name, default):
+            found = re.search(rf'\b{name}="([0-9.]+)', attributes)
+            return float(found.group(1)) if found else default
+
+        x = number("x", 0)
+        y = number("y", 0)
+        width = number("width", 16)
+        height = number("height", 16)
+        logo = base64.b64decode(match.group(2))
+
+        return inline_svg(
+            logo,
+            x=x,
+            y=y,
+            width=width,
+            height=height,
+            id_prefix=f"{id_prefix}image_",
+        )
+
+    return pattern.sub(replace, markup)
+
+
 def inline_svg(data, x, y, width, height, id_prefix):
     """Inline an SVG document as a nested, ID-prefixed SVG element."""
     text = data.decode("utf-8", errors="replace")
     text = re.sub(r"<\?xml[^>]*\?>", "", text)
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+
+    # Remove editor-only metadata and namespaced attributes that would be
+    # invalid once the asset is nested inside our SVG.
+    text = re.sub(
+        r"<(?:sodipodi|inkscape):namedview\b.*?(?:/>|</(?:sodipodi|inkscape):namedview>)",
+        "",
+        text,
+        flags=re.DOTALL,
+    )
+    text = re.sub(r"<metadata\b.*?</metadata>", "", text, flags=re.DOTALL)
+    text = re.sub(
+        r'\s+(?:inkscape|sodipodi|rdf|cc|dc):[\w.-]+="[^"]*"',
+        "",
+        text,
+    )
+    text = text.replace("xlink:href=", "href=")
 
     opening = re.search(r"<svg\b([^>]*)>", text, flags=re.DOTALL | re.IGNORECASE)
     if not opening:
@@ -488,6 +537,7 @@ def inline_svg(data, x, y, width, height, id_prefix):
         lambda match: f'href="#{id_prefix}{match.group(1)}"',
         inner,
     )
+    inner = replace_embedded_data_images(inner, id_prefix)
 
     return (
         f'<svg x="{x:.1f}" y="{y:.1f}" width="{width:.1f}" '
