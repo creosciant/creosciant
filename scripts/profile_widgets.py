@@ -60,7 +60,7 @@ SKILLICONS_URL = (
 HOBBIES_BADGES = [
     "https://img.shields.io/badge/-nixos-678FE4?style=flat-square&logo=nixos&logoColor=E8EDFF",
     "https://img.shields.io/badge/-linux-82B8E8?style=flat-square&logo=linux&logoColor=080B16",
-    "https://img.shields.io/badge/-breaking%20ai%20systems-AB66CC?style=flat-square&logo=pytorch&logoColor=E8EDFF",
+    "https://img.shields.io/badge/-breaking%20ai%20systems-AB66CC?style=flat-square&logo=huggingface&logoColor=E8EDFF",
     "https://img.shields.io/badge/-fighting%20python%20libraries-E3A9D9?style=flat-square&logo=python&logoColor=080B16",
     "https://img.shields.io/badge/-astrophysics-E0AF68?style=flat-square&logo=nasa&logoColor=080B16",
 ]
@@ -349,18 +349,21 @@ def render_header():
     tag_phrase_width = len(tag_phrase) * tag_char_width
     tag_suffix_width = len(tag_suffix) * tag_char_width
 
-    tag_text_x = 44
+    tag_text_x = 24
     tag_phrase_x = tag_text_x + tag_prefix_width
-    tag_suffix_x = tag_phrase_x + tag_phrase_width
-    tag_cursor_x = tag_suffix_x + tag_suffix_width + 4
+    tag_phrase_end = tag_phrase_x + tag_phrase_width
+    tag_cursor_x = tag_phrase_end + 3
+    tag_suffix_x = tag_cursor_x + 5
 
     tag_typing_duration = max(0.8, len(tag_phrase) * 0.1)
     tag_blink_delay = 0.25 + tag_typing_duration + 0.25
+    header_blink_delay = 0.25 + name_typing_duration + 0.25
 
     main_label = escape(f"{command_prefix} {DISPLAY_NAME}")
     tag_label = escape(f"{tag_prefix}{tag_phrase}{tag_suffix}")
 
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{main_label}; {tag_label}">
+{cursor_css("header-cursor", header_blink_delay)}
 {cursor_css("tagline-cursor", tag_blink_delay)}
   <defs>
 {gradient_defs("nameGradient")}
@@ -405,6 +408,7 @@ def render_header():
   <path d="M{prompt_x} 61 L{prompt_x + 14} 75 L{prompt_x} 89" fill="none" stroke="{PALETTE["accent"]}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="{text_x}" y="88" font-family="{FONT}" font-size="{main_font_size}" font-weight="700" fill="{PALETTE["fg"]}" textLength="{prefix_width:.1f}" lengthAdjust="spacing">{command_prefix}</text>
   <text x="{name_x:.1f}" y="88" clip-path="url(#nameReveal)" font-family="{FONT}" font-size="{main_font_size}" font-weight="700" fill="url(#nameGradient)" textLength="{name_width:.1f}" lengthAdjust="spacing">{name}</text>
+  <rect class="header-cursor" x="{name_x + name_width + 4:.1f}" y="56" width="3" height="36" rx="1.5" fill="{PALETTE["accent"]}"/>
 
   <!-- Faint separator inside the terminal -->
   <line x1="24" y1="116" x2="{width - 24}" y2="116" stroke="{PALETTE["border"]}" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
@@ -564,8 +568,9 @@ def section_card_svg(filename, keyword, content_height, content_markup):
 
     text_x = 24
     keyword_x = text_x + prefix_width
-    suffix_x = keyword_x + keyword_width
-    cursor_x = suffix_x + suffix_width + 4
+    keyword_end = keyword_x + keyword_width
+    cursor_x = keyword_end + 3
+    suffix_x = cursor_x + 5
 
     typing_duration = max(0.6, len(keyword) * 0.12 + 0.3)
     blink_delay = 0.25 + typing_duration + 0.25

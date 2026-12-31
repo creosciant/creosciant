@@ -1,12 +1,12 @@
-<div align="center">
+<div align="left">
   <img src="assets/widgets/header.svg" alt='sudo -iu creosciant; creo@nixos: echo "i use nixos btw"' />
 </div>
 
-<p align="center">
+<p align="left">
   <img src="assets/widgets/divider.svg" alt="" />
 </p>
 
-<div align="center">
+<div align="left">
   <img src="assets/widgets/skills.svg" alt='creo@nixos: echo "skills"' />
   <br/><br/>
   <img src="assets/widgets/desktop.svg" alt='creo@nixos: echo "desktop"' />
@@ -14,11 +14,11 @@
   <img src="assets/widgets/hobbies.svg" alt='creo@nixos: echo "hobbies"' />
 </div>
 
-<p align="center">
+<p align="left">
   <img src="assets/widgets/divider.svg" alt="" />
 </p>
 
-<div align="center">
+<div align="left">
   <img src="assets/widgets/streak.svg" alt="GitHub streak stats" />
   <br/><br/>
   <img src="assets/widgets/activity.svg" alt="Contribution graph" />
