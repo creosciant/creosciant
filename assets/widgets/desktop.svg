@@ -38,8 +38,8 @@
 
   <text x="24" y="48" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#DCD4FF" textLength="162" lengthAdjust="spacing">creo@nixos: echo &quot;</text>
   <text x="186" y="48" clip-path="url(#reveal)" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="url(#keywordGradient)" textLength="63" lengthAdjust="spacing">desktop</text>
-  <text x="249" y="48" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#DCD4FF" textLength="9" lengthAdjust="spacing">&quot;</text>
-  <rect class="section-cursor" x="262" y="33" width="2.5" height="20" rx="1.25" fill="#678FE4"/>
+  <text x="257" y="48" font-family="'JetBrains Mono','Fira Code',ui-monospace,SFMono-Regular,Menlo,monospace" font-size="15" fill="#DCD4FF" textLength="9" lengthAdjust="spacing">&quot;</text>
+  <rect class="section-cursor" x="252" y="33" width="2.5" height="20" rx="1.25" fill="#678FE4"/>
 
   <line x1="24" y1="64" x2="696" y2="64" stroke="#1B2437" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
 
