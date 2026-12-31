@@ -294,6 +294,14 @@ def reveal_values(text_length, character_width):
     )
 
 
+def cursor_position_values(start_x, text_length, character_width):
+    """Return discrete cursor X positions matching a typed reveal."""
+    return ";".join(
+        f"{start_x + index * character_width:.1f}"
+        for index in range(text_length + 1)
+    )
+
+
 def gradient_defs(gradient_id):
     """Return the blue to purple to pink text gradient."""
     return f"""    <linearGradient id="{gradient_id}" x1="0" y1="0" x2="1" y2="0">
@@ -352,12 +360,11 @@ def render_header():
     tag_text_x = 24
     tag_phrase_x = tag_text_x + tag_prefix_width
     tag_phrase_end = tag_phrase_x + tag_phrase_width
-    tag_cursor_x = tag_phrase_end + 3
-    tag_suffix_x = tag_cursor_x + 5
+    tag_suffix_x = tag_phrase_end + 8
 
     tag_typing_duration = max(0.8, len(tag_phrase) * 0.1)
-    tag_blink_delay = 0.25 + tag_typing_duration + 0.25
-    header_blink_delay = 0.25 + name_typing_duration + 0.25
+    tag_blink_delay = 0.25 + tag_typing_duration + 0.15
+    header_blink_delay = 0.25 + name_typing_duration + 0.15
 
     main_label = escape(f"{command_prefix} {DISPLAY_NAME}")
     tag_label = escape(f"{tag_prefix}{tag_phrase}{tag_suffix}")
@@ -408,7 +415,16 @@ def render_header():
   <path d="M{prompt_x} 61 L{prompt_x + 14} 75 L{prompt_x} 89" fill="none" stroke="{PALETTE["accent"]}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="{text_x}" y="88" font-family="{FONT}" font-size="{main_font_size}" font-weight="700" fill="{PALETTE["fg"]}" textLength="{prefix_width:.1f}" lengthAdjust="spacing">{command_prefix}</text>
   <text x="{name_x:.1f}" y="88" clip-path="url(#nameReveal)" font-family="{FONT}" font-size="{main_font_size}" font-weight="700" fill="url(#nameGradient)" textLength="{name_width:.1f}" lengthAdjust="spacing">{name}</text>
-  <rect class="header-cursor" x="{name_x + name_width + 4:.1f}" y="56" width="3" height="36" rx="1.5" fill="{PALETTE["accent"]}"/>
+  <rect class="header-cursor" x="{name_x:.1f}" y="56" width="3" height="36" rx="1.5" fill="{PALETTE["accent"]}">
+    <animate
+      attributeName="x"
+      values="{cursor_position_values(name_x, len(DISPLAY_NAME), main_char_width)}"
+      calcMode="discrete"
+      dur="{name_typing_duration:.1f}s"
+      begin="0.25s"
+      fill="freeze"
+    />
+  </rect>
 
   <!-- Faint separator inside the terminal -->
   <line x1="24" y1="116" x2="{width - 24}" y2="116" stroke="{PALETTE["border"]}" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
@@ -417,7 +433,16 @@ def render_header():
   <text x="{tag_text_x}" y="148" font-family="{FONT}" font-size="{tag_font_size}" fill="{PALETTE["fg"]}" textLength="{tag_prefix_width}" lengthAdjust="spacing">{escape(tag_prefix)}</text>
   <text x="{tag_phrase_x:.1f}" y="148" clip-path="url(#taglineReveal)" font-family="{FONT}" font-size="{tag_font_size}" fill="url(#nameGradient)" textLength="{tag_phrase_width}" lengthAdjust="spacing">{tag_phrase}</text>
   <text x="{tag_suffix_x:.1f}" y="148" font-family="{FONT}" font-size="{tag_font_size}" fill="{PALETTE["fg"]}" textLength="{tag_suffix_width}" lengthAdjust="spacing">{escape(tag_suffix)}</text>
-  <rect class="tagline-cursor" x="{tag_cursor_x:.1f}" y="133" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
+  <rect class="tagline-cursor" x="{tag_phrase_x:.1f}" y="133" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}">
+    <animate
+      attributeName="x"
+      values="{cursor_position_values(tag_phrase_x, len(tag_phrase), tag_char_width)}"
+      calcMode="discrete"
+      dur="{tag_typing_duration:.1f}s"
+      begin="0.25s"
+      fill="freeze"
+    />
+  </rect>
 </svg>
 """
 
@@ -569,11 +594,10 @@ def section_card_svg(filename, keyword, content_height, content_markup):
     text_x = 24
     keyword_x = text_x + prefix_width
     keyword_end = keyword_x + keyword_width
-    cursor_x = keyword_end + 3
-    suffix_x = cursor_x + 5
+    suffix_x = keyword_end + 8
 
     typing_duration = max(0.6, len(keyword) * 0.12 + 0.3)
-    blink_delay = 0.25 + typing_duration + 0.25
+    blink_delay = 0.25 + typing_duration + 0.15
     full_label = escape(f"{prefix}{keyword}{suffix}")
 
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height:.0f}" viewBox="0 0 {width} {height:.0f}" role="img" aria-label="{full_label}">
@@ -604,7 +628,16 @@ def section_card_svg(filename, keyword, content_height, content_markup):
   <text x="{text_x}" y="48" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{prefix_width}" lengthAdjust="spacing">{escape(prefix)}</text>
   <text x="{keyword_x}" y="48" clip-path="url(#reveal)" font-family="{FONT}" font-size="{font_size}" fill="url(#keywordGradient)" textLength="{keyword_width}" lengthAdjust="spacing">{escape(keyword)}</text>
   <text x="{suffix_x}" y="48" font-family="{FONT}" font-size="{font_size}" fill="{PALETTE["fg"]}" textLength="{suffix_width}" lengthAdjust="spacing">{escape(suffix)}</text>
-  <rect class="section-cursor" x="{cursor_x}" y="33" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}"/>
+  <rect class="section-cursor" x="{keyword_x}" y="33" width="2.5" height="20" rx="1.25" fill="{PALETTE["accent"]}">
+    <animate
+      attributeName="x"
+      values="{cursor_position_values(keyword_x, len(keyword), character_width)}"
+      calcMode="discrete"
+      dur="{typing_duration:.1f}s"
+      begin="0.25s"
+      fill="freeze"
+    />
+  </rect>
 
   <line x1="24" y1="64" x2="{width - 24}" y2="64" stroke="{PALETTE["border"]}" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
 
